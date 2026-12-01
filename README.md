@@ -1,0 +1,204 @@
+# Job Tracker
+
+Ein Tool, das die Stellenbörse der Bundesagentur für Arbeit regelmäßig nach neuen
+Ausbildungsplätzen durchsucht, die Treffer nach Stichwörtern filtert und neue Angebote
+per Telegram meldet. Gefundene Angebote werden in einer Datenbank gespeichert und
+lassen sich über eine REST-API verwalten (zum Beispiel als „interessant“ oder
+„beworben“ markieren).
+
+Das Projekt ist ein Lernprojekt: Es begann als Konsolenprogramm und wurde zu einer
+Spring-Boot-Anwendung ausgebaut.
+
+## Funktionen
+
+- Abruf der Ausbildungsangebote über die Jobsuche-API der Bundesagentur für Arbeit
+- Mehrere Suchprofile (Beruf, Ort, Umkreis, Pflicht- und Ausschlusswörter)
+- Filter nach Stichwörtern im Titel (Groß- und Kleinschreibung egal)
+- Erkennung neuer Angebote über die Datenbank, jedes Angebot wird nur einmal gemeldet
+- Benachrichtigung per Telegram-Bot, eine Nachricht pro neuem Angebot
+- Status pro Angebot: `NEU`, `INTERESSANT`, `BEWORBEN`, `ABGESAGT`
+- REST-API für Angebote und Suchprofile, mit Validierung und einheitlichen Fehlerantworten
+- Automatischer Abruf in einstellbarem Abstand
+
+## Technik
+
+- Java 25, Maven
+- Spring Boot 4 (Web MVC, Data JPA, Validation, Scheduling)
+- H2 als Datenbank (Datei)
+- Tests mit JUnit 5, Mockito, AssertJ und MockMvc
+
+## Voraussetzungen
+
+- JDK 25
+- Maven
+- Optional: ein Telegram-Bot (Token und Chat-ID), wenn Benachrichtigungen gewünscht sind
+
+## Einrichtung
+
+### Telegram (optional)
+
+1. In Telegram den verifizierten Bot **@BotFather** öffnen und mit `/newbot` einen Bot anlegen.
+   Er schickt ein Token.
+2. Dem neuen Bot eine Nachricht schreiben und die Chat-ID über
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` ablesen (Feld `chat` → `id`).
+3. Beide Werte als Umgebungsvariablen setzen. Sie gehören nicht in den Code und nicht
+   ins Repository.
+
+```powershell
+$env:TELEGRAM_TOKEN = "<dein-token>"
+$env:TELEGRAM_CHAT_ID = "<deine-chat-id>"
+```
+
+Ohne diese Variablen startet die Anwendung trotzdem, es werden dann aber keine
+Nachrichten verschickt.
+
+### Starten
+
+```bash
+mvn spring-boot:run
+```
+
+Oder als JAR bauen und ausführen:
+
+```bash
+mvn package
+java -jar target/job-tracker-0.0.1-SNAPSHOT.jar
+```
+
+Die Anwendung läuft danach auf `http://localhost:8080`. Beim ersten Start wird ein
+Startprofil in der Datenbank angelegt, das du über die API ändern oder ersetzen kannst.
+
+## Konfiguration
+
+Die Einstellungen stehen in `src/main/resources/application.properties`.
+
+| Einstellung | Bedeutung | Standard |
+|---|---|---|
+| `scraping.interval` | Abstand zwischen zwei automatischen Abrufen (ISO-8601, zum Beispiel `PT3H` für drei Stunden) | `PT3H` |
+| `scraping.run-on-startup` | Direkt beim Start einmal abrufen | `false` |
+| `telegram.token`, `telegram.chat-id` | Zugangsdaten, kommen aus den Umgebungsvariablen | leer |
+| `spring.datasource.url` | Datenbankdatei | `jdbc:h2:file:./data/jobtracker` |
+
+Der erste automatische Abruf erfolgt nach Ablauf eines Intervalls, nicht sofort beim
+Start. Bitte keinen zu kurzen Abstand wählen: Es ist ein fremder Server, ein Abstand von
+mehreren Stunden genügt.
+
+Die H2-Konsole ist unter `http://localhost:8080/h2-console` erreichbar
+(JDBC-URL `jdbc:h2:file:./data/jobtracker`, Benutzer `sa`, kein Passwort) und nur für die
+Entwicklung gedacht.
+
+## REST-API
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| `GET` | `/api/offers` | alle Angebote, optional gefiltert mit `?status=NEU` |
+| `GET` | `/api/offers/{id}` | ein Angebot |
+| `PATCH` | `/api/offers/{id}` | Status eines Angebots ändern |
+| `GET` | `/api/profiles` | alle Suchprofile |
+| `GET` | `/api/profiles/{id}` | ein Suchprofil |
+| `POST` | `/api/profiles` | Suchprofil anlegen |
+| `PUT` | `/api/profiles/{id}` | Suchprofil ändern |
+| `DELETE` | `/api/profiles/{id}` | Suchprofil löschen |
+
+Pfade ohne Schrägstrich am Ende aufrufen (`/api/offers`, nicht `/api/offers/`).
+
+### Beispiele
+
+Angebote mit dem Status `INTERESSANT` anzeigen:
+
+```bash
+curl "http://localhost:8080/api/offers?status=INTERESSANT"
+```
+
+Den Status eines Angebots ändern (die ID hat das Präfix der Quelle, zum Beispiel
+`arbeitsagentur:...`):
+
+```bash
+curl -X PATCH "http://localhost:8080/api/offers/<id>" -H "Content-Type: application/json" -d '{"status":"BEWORBEN"}'
+```
+
+Ein Suchprofil anlegen:
+
+```bash
+curl -X POST http://localhost:8080/api/profiles -H "Content-Type: application/json" -d '{
+  "berufsbezeichnung": "Fachinformatiker Anwendungsentwicklung",
+  "ort": "Dortmund",
+  "umkreis": 25,
+  "angebotsart": 4,
+  "pflicht": ["anwendungsentwicklung"],
+  "ausschluss": ["studium"]
+}'
+```
+
+`angebotsart` 4 steht bei der Bundesagentur für Ausbildung bzw. duales Studium. Der
+`umkreis` gilt in Kilometern (1 bis 200). `pflicht`: Der Titel muss mindestens eines
+dieser Wörter enthalten (leere Liste = kein Pflichtwort). `ausschluss`: Titel mit einem
+dieser Wörter werden aussortiert.
+
+In PowerShell sollte statt `curl` der Befehl `curl.exe` benutzt werden, und das JSON am
+besten aus einer Datei gelesen werden (`-d "@datei.json"`).
+
+### Fehlerantworten
+
+Fehler haben immer dieselbe Form:
+
+```json
+{
+  "status": 400,
+  "error": "Validierung fehlgeschlagen",
+  "fieldErrors": { "ort": "darf nicht leer sein" }
+}
+```
+
+`fieldErrors` ist bei Validierungsfehlern gefüllt und sonst leer.
+
+## Tests
+
+```bash
+mvn test
+```
+
+Die Tests laufen mit einer Datenbank im Arbeitsspeicher und verschicken keine
+Nachrichten. Sie decken ab:
+
+- Filterlogik (`JobFilterTest`)
+- Umwandlung der API-Antwort in Angebote, inklusive Sonderfällen wie fehlendem Datum oder
+  fehlender Ortsangabe (`ArbeitsagenturParserTest`)
+- Controller und Fehlerformat mit MockMvc (`OfferControllerTest`, `ProfileControllerTest`)
+- Datenbankabfragen (`JobOfferRepositoryTest`)
+
+## Aufbau
+
+```
+de.wurow.jobtracker
+├── ArbeitsagenturSource    Abruf der Jobsuche-API (HTTP)
+├── ArbeitsagenturParser    Umwandlung der JSON-Antwort in Angebote
+├── JobSource               Schnittstelle für Datenquellen
+├── JobFilter               Filter nach Pflicht- und Ausschlusswörtern
+├── ScrapingService         Ablauf: Profile laden, abrufen, filtern, melden, speichern
+├── ScrapingScheduler       zeitgesteuerter Aufruf
+├── TelegramNotifier        Benachrichtigung
+├── JobOffer, SearchProfile Datenbank-Entities (mit Repositories)
+└── web                     Controller, DTOs und Fehlerbehandlung
+```
+
+## Entwurfsentscheidungen
+
+- **Eine Quelle:** Die Bundesagentur für Arbeit bietet eine frei nutzbare Schnittstelle an.
+  Andere große Portale verbieten automatisiertes Auslesen in ihren Nutzungsbedingungen
+  oder blockieren es. Deshalb werden sie nicht abgefragt. Über das Interface `JobSource`
+  lassen sich weitere zulässige Quellen ergänzen, etwa Karriereseiten mit öffentlichen Feeds.
+- **Eindeutige IDs:** Angebote bekommen die ID `<quelle>:<referenznummer>`, damit sich
+  Nummern verschiedener Quellen nicht überschneiden.
+- **Erst senden, dann speichern:** Schlägt das Senden fehl, gilt ein Angebot nicht als
+  gesehen und wird beim nächsten Lauf erneut gemeldet, statt unbemerkt verloren zu gehen.
+- **Fehler in einer Suche stoppen die anderen nicht:** Fällt die Quelle aus, wird der
+  Fehler protokolliert, und die Anwendung läuft weiter.
+- **DTOs statt Entities:** Die API gibt eigene Datenobjekte zurück und ist damit
+  unabhängig von der Datenbankstruktur.
+
+## Bekannte Einschränkungen
+
+- Es wird nur die erste Ergebnisseite der Jobsuche-API abgerufen (bis zu 100 Treffer).
+- Eine Weboberfläche gibt es noch nicht, bedient wird über die REST-API.
+- Die Anwendung muss laufen, damit der Zeitplan greift.

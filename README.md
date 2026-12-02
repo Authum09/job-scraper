@@ -3,8 +3,8 @@
 Ein Tool, das die Stellenbörse der Bundesagentur für Arbeit regelmäßig nach neuen
 Ausbildungsplätzen durchsucht, die Treffer nach Stichwörtern filtert und neue Angebote
 per Telegram meldet. Gefundene Angebote werden in einer Datenbank gespeichert und
-lassen sich über eine REST-API verwalten (zum Beispiel als „interessant“ oder
-„beworben“ markieren).
+lassen sich über eine Weboberfläche oder die REST-API verwalten (zum Beispiel als
+„interessant“ oder „beworben“ markieren).
 
 Das Projekt ist ein Lernprojekt: Es begann als Konsolenprogramm und wurde zu einer
 Spring-Boot-Anwendung ausgebaut.
@@ -17,6 +17,7 @@ Spring-Boot-Anwendung ausgebaut.
 - Erkennung neuer Angebote über die Datenbank, jedes Angebot wird nur einmal gemeldet
 - Benachrichtigung per Telegram-Bot, eine Nachricht pro neuem Angebot
 - Status pro Angebot: `NEU`, `INTERESSANT`, `BEWORBEN`, `ABGESAGT`
+- Weboberfläche zum Durchsehen der Angebote und zum Verwalten der Suchprofile
 - REST-API für Angebote und Suchprofile, mit Validierung und einheitlichen Fehlerantworten
 - Automatischer Abruf in einstellbarem Abstand
 
@@ -66,7 +67,28 @@ java -jar target/job-tracker-0.0.1-SNAPSHOT.jar
 ```
 
 Die Anwendung läuft danach auf `http://localhost:8080`. Beim ersten Start wird ein
-Startprofil in der Datenbank angelegt, das du über die API ändern oder ersetzen kannst.
+Startprofil in der Datenbank angelegt, das du über die Weboberfläche oder die API ändern
+oder ersetzen kannst.
+
+## Weboberfläche
+
+Unter `http://localhost:8080/` öffnet sich eine einfache Oberfläche, die direkt die
+REST-API benutzt. Sie besteht aus einer HTML-Seite mit etwas JavaScript
+(`src/main/resources/static/`) und braucht keine zusätzlichen Programme.
+
+**Angebote**
+
+- Liste der gespeicherten Angebote, die neuesten zuerst, mit Link zur Anzeige
+- Filter nach Status und Anzahl der Treffer
+- Status pro Angebot direkt in der Tabelle ändern (`NEU`, `INTERESSANT`, `BEWORBEN`,
+  `ABGESAGT`)
+
+**Suchprofile**
+
+- Alle Profile ansehen, neue anlegen, bestehende bearbeiten oder löschen
+- Pflicht- und Ausschlusswörter werden durch Komma getrennt eingegeben
+
+Fehler der API (zum Beispiel ein leerer Ort) werden als Meldung angezeigt.
 
 ## Konfiguration
 
@@ -180,6 +202,8 @@ de.wurow.jobtracker
 ├── TelegramNotifier        Benachrichtigung
 ├── JobOffer, SearchProfile Datenbank-Entities (mit Repositories)
 └── web                     Controller, DTOs und Fehlerbehandlung
+
+src/main/resources/static   Weboberfläche (index.html, app.js, style.css)
 ```
 
 ## Entwurfsentscheidungen
@@ -200,5 +224,8 @@ de.wurow.jobtracker
 ## Bekannte Einschränkungen
 
 - Es wird nur die erste Ergebnisseite der Jobsuche-API abgerufen (bis zu 100 Treffer).
-- Eine Weboberfläche gibt es noch nicht, bedient wird über die REST-API.
+- Weboberfläche und API haben keine Anmeldung. Die Anwendung ist für den Betrieb auf dem
+  eigenen Rechner gedacht und sollte nicht ohne Schutz im Internet oder in fremden
+  Netzen erreichbar sein. Mit `server.address=127.0.0.1` in der `application.properties`
+  lauscht sie nur auf dem eigenen Rechner.
 - Die Anwendung muss laufen, damit der Zeitplan greift.

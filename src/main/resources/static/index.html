@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Job Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="app-header">
+        <h1>Job Tracker</h1>
+        <nav class="tabs" role="tablist">
+            <button id="tab-offers" class="tab active" role="tab" aria-selected="true" aria-controls="panel-offers">Angebote</button>
+            <button id="tab-profiles" class="tab" role="tab" aria-selected="false" aria-controls="panel-profiles">Suchprofile</button>
+        </nav>
+    </header>
+
+    <main>
+        <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+
+        <section id="panel-offers" role="tabpanel" aria-labelledby="tab-offers">
+            <div class="toolbar">
+                <label>
+                    Status
+                    <select id="status-filter">
+                        <option value="">Alle</option>
+                        <option value="NEU">Neu</option>
+                        <option value="INTERESSANT">Interessant</option>
+                        <option value="BEWORBEN">Beworben</option>
+                        <option value="ABGESAGT">Abgesagt</option>
+                    </select>
+                </label>
+                <button id="refresh-offers" type="button">Aktualisieren</button>
+                <span id="offer-count" class="count"></span>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Titel</th>
+                            <th>Firma</th>
+                            <th>Ort</th>
+                            <th>Veröffentlicht</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="offers"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="panel-profiles" role="tabpanel" aria-labelledby="tab-profiles" hidden>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Beruf</th>
+                            <th>Ort</th>
+                            <th>Umkreis</th>
+                            <th>Pflichtwörter</th>
+                            <th>Ausschlusswörter</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="profiles"></tbody>
+                </table>
+            </div>
+
+            <form id="profile-form" class="card" autocomplete="off">
+                <h2 id="form-title">Neues Suchprofil</h2>
+
+                <label>
+                    Berufsbezeichnung
+                    <input id="f-beruf" type="text" required placeholder="z. B. Fachinformatiker Anwendungsentwicklung">
+                </label>
+
+                <label>
+                    Ort
+                    <input id="f-ort" type="text" required placeholder="z. B. Dortmund">
+                </label>
+
+                <div class="row">
+                    <label>
+                        Umkreis in km
+                        <input id="f-umkreis" type="number" min="1" max="200" value="25" required>
+                    </label>
+
+                    <label>
+                        Angebotsart
+                        <select id="f-art">
+                            <option value="4">Ausbildung / duales Studium</option>
+                            <option value="1">Arbeit</option>
+                            <option value="2">Selbstständigkeit</option>
+                            <option value="34">Praktikum / Trainee</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label>
+                    Pflichtwörter (durch Komma getrennt, der Titel muss mindestens eines enthalten)
+                    <input id="f-pflicht" type="text" placeholder="z. B. anwendungsentwicklung">
+                </label>
+
+                <label>
+                    Ausschlusswörter (durch Komma getrennt)
+                    <input id="f-ausschluss" type="text" placeholder="z. B. studium">
+                </label>
+
+                <div class="actions">
+                    <button id="form-submit" type="submit" class="primary">Anlegen</button>
+                    <button id="form-cancel" type="button" hidden>Abbrechen</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>

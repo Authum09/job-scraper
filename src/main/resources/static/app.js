@@ -129,7 +129,7 @@ function renderOffers(offers) {
     offerCount.textContent = offers.length === 1 ? "1 Angebot" : `${offers.length} Angebote`;
 
     if (offers.length === 0) {
-        const cell = el("td", { text: "Keine Angebote gefunden.", className: "empty", attrs: { colspan: "5" } });
+        const cell = el("td", { text: "Keine Angebote gefunden.", className: "empty", attrs: { colspan: "6" } });
         offersBody.appendChild(el("tr", {}, [cell]));
         return;
     }
@@ -159,13 +159,38 @@ function offerRow(offer) {
     select.dataset.previous = offer.status;
     select.addEventListener("change", () => changeStatus(offer.id, select));
 
+    // Nur inaktive Angebote dürfen gelöscht werden, die API lehnt aktive mit 409 ab
+    const actionCell = el("td");
+    if (!offer.aktiv) {
+        titleCell.appendChild(el("div", { text: "Nicht mehr in der Suche", className: "hint" }));
+
+        const deleteButton = el("button", { text: "Löschen", className: "danger", attrs: { type: "button" } });
+        deleteButton.addEventListener("click", () => deleteOffer(offer));
+        actionCell.appendChild(deleteButton);
+    }
+
     return el("tr", {}, [
         titleCell,
         el("td", { text: offer.firma || "–" }),
         el("td", { text: offer.ort || "–" }),
         el("td", { text: formatDate(offer.veroeffentlichtAm) }),
         el("td", {}, [select]),
+        actionCell,
     ]);
+}
+
+async function deleteOffer(offer) {
+    const confirmed = confirm(`Angebot „${offer.titel}“ von ${offer.firma || "unbekannt"} wirklich löschen?`);
+    if (!confirmed) return;
+
+    try {
+        await api(`/api/offers/${encodeURIComponent(offer.id)}`, { method: "DELETE" });
+        showMessage("Angebot gelöscht.");
+        loadOffers();
+    } catch (error) {
+        showMessage(`Löschen fehlgeschlagen: ${error.message}`, true);
+        loadOffers();
+    }
 }
 
 async function changeStatus(id, select) {

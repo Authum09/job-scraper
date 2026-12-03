@@ -5,6 +5,7 @@ import de.wurow.jobtracker.JobOffer;
 import de.wurow.jobtracker.JobOfferRepository;
 import de.wurow.jobtracker.OfferStatus;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -47,6 +48,19 @@ public class OfferController {
         offer.changeStatus(request.status());
 
         return OfferResponse.from(jobOfferRepository.save(offer));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String id) {
+        JobOffer offer = jobOfferRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Angebot " + id + " nicht gefunden"));
+
+        if (offer.isAktiv()) {
+            throw new ConflictException("Aktive Angebote können nicht gelöscht werden");
+        }
+
+        jobOfferRepository.delete(offer);
     }
 
 

@@ -15,9 +15,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -129,5 +128,44 @@ class OfferControllerTest {
         mockMvc.perform(get("/api/offers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void deleteInactiveOffer() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeActive(false);
+
+        when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
+
+        mockMvc.perform(delete("/api/offers/" + id))
+                .andExpect(status().isNoContent());
+
+        verify(jobOfferRepository).delete(offer);
+    }
+
+    @Test
+    void rejectsDeletingActiveOffer() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+
+        when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
+
+        mockMvc.perform(delete("/api/offers/" + id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Aktive Angebote können nicht gelöscht werden"));
+
+        verify(jobOfferRepository, never()).delete(offer);
+
+    }
+
+    @Test
+    void returns404WhenDeletingUnknownOffer() throws Exception {
+        String id = "gibt-es-nicht";
+        when(jobOfferRepository.findById(id)).thenReturn(Optional.empty());
+
+        mockMvc.perform(delete("/api/offers/" + id))
+                .andExpect(status().isNotFound());
+
     }
 }

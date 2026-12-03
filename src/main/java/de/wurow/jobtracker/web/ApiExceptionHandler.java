@@ -45,4 +45,10 @@ public class ApiExceptionHandler {
     public ErrorResponse handleNotReadable(HttpMessageNotReadableException ex) {
         return new ErrorResponse(400,"Body nicht lesbar");
     }
+
+    @ExceptionHandler(ConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleConflict (ConflictException ex) {
+        return new ErrorResponse(409, ex.getMessage());
+    }
 }

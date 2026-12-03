@@ -12,7 +12,8 @@ public record OfferResponse(String id,
                             String link,
                             LocalDate veroeffentlichtAm,
                             String quelle,
-                            OfferStatus status) {
+                            OfferStatus status,
+                            boolean aktiv) {
 
     public static OfferResponse from (JobOffer offer) {
         return new OfferResponse(offer.getId(),
@@ -22,6 +23,7 @@ public record OfferResponse(String id,
                 offer.getLink(),
                 offer.getVeroeffentlichtAm(),
                 offer.getQuelle(),
-                offer.getStatus());
+                offer.getStatus(),
+                offer.isAktiv());
     }
 }

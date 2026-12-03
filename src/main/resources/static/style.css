@@ -217,6 +217,11 @@ td a {
     color: var(--accent);
 }
 
+.hint {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
 td.empty {
     text-align: center;
     color: var(--muted);

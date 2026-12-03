@@ -12,6 +12,7 @@ const offersBody = document.getElementById("offers");
 const offerCount = document.getElementById("offer-count");
 const statusFilter = document.getElementById("status-filter");
 const showAll = document.getElementById("show-all");
+const searchButton = document.getElementById("search-now");
 const profilesBody = document.getElementById("profiles");
 
 const form = document.getElementById("profile-form");
@@ -321,6 +322,30 @@ form.addEventListener("submit", async (event) => {
 
 formCancel.addEventListener("click", resetForm);
 
+/* ---------- Manuelle Suche ---------- */
+
+async function runSearch() {
+    // Während der Suche gesperrt, damit die Arbeitsagentur nicht mehrfach abgefragt wird
+    searchButton.disabled = true;
+    searchButton.textContent = "Suche läuft …";
+    hideMessage();
+
+    try {
+        const result = await api("/api/scraping/run", { method: "POST" });
+        await loadOffers();
+        if (result.success) {
+            showMessage("Suche abgeschlossen.");
+        } else {
+            showMessage("Mindestens eine Suche ist fehlgeschlagen. Details stehen im Log der Anwendung.", true);
+        }
+    } catch (error) {
+        showMessage(`Suche konnte nicht gestartet werden: ${error.message}`, true);
+    } finally {
+        searchButton.disabled = false;
+        searchButton.textContent = "Jetzt suchen";
+    }
+}
+
 /* ---------- Reiter und Start ---------- */
 
 const tabs = {
@@ -346,5 +371,6 @@ for (const [name, tab] of Object.entries(tabs)) {
 statusFilter.addEventListener("change", loadOffers);
 showAll.addEventListener("change", loadOffers);
 document.getElementById("refresh-offers").addEventListener("click", loadOffers);
+searchButton.addEventListener("click", runSearch);
 
 showTab("offers");

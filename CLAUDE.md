@@ -42,7 +42,9 @@ Dieser lädt alle `SearchProfile` aus der Datenbank, fragt pro Profil die Quelle
 filtert nach Pflicht-/Ausschlusswörtern im Titel, erkennt neue Angebote über
 `existsById`, sendet pro neuem Angebot eine Telegram-Nachricht und speichert es erst
 danach (erst senden, dann speichern). Fehler pro Profil werden mit `try/catch` geloggt
-und stoppen nichts.
+und stoppen nichts. Nach der Schleife setzt `updateActiveFlags` für alle gespeicherten
+Angebote `aktiv` = "ID wurde in diesem Lauf (nach Filter) gefunden", aber nur, wenn alle
+Profile fehlerfrei liefen. Unpassende Angebote werden ausgeblendet, nie gelöscht.
 
 ### Klassen
 
@@ -57,7 +59,8 @@ und stoppen nichts.
   `telegram.token`, `telegram.chat-id`, kommen aus den Umgebungsvariablen
   `TELEGRAM_TOKEN` und `TELEGRAM_CHAT_ID`; Platzhalter mit leerem Standardwert).
 - Entities: `JobOffer` (ID String, Feld `status` als `OfferStatus`: `NEU`, `INTERESSANT`,
-  `BEWORBEN`, `ABGESAGT`, `@Enumerated(STRING)`), `SearchProfile` (Long-ID, zwei
+  `BEWORBEN`, `ABGESAGT`, `@Enumerated(STRING)`; `boolean aktiv` mit
+  `@ColumnDefault("true")`, `changeActive`), `SearchProfile` (Long-ID, zwei
   `@ElementCollection`-Listen). Repositories: `JobOfferRepository` (`findByStatus`),
   `SearchProfileRepository`.
 - Paket `web`: `OfferController`, `ProfileController`, DTOs (`OfferResponse`,
@@ -66,15 +69,16 @@ und stoppen nichts.
   `NotFoundException`.
 - Weboberfläche: `src/main/resources/static/` (`index.html`, `app.js`, `style.css`),
   nutzt die REST-API (Angebote mit Statusfilter und Statusänderung, Suchprofile anlegen,
-  bearbeiten, löschen).
+  bearbeiten, löschen, Häkchen "Alle anzeigen"). Im Browser ausprobiert, funktioniert.
 
 ### REST-API
 
-`GET /api/offers[?status=]`, `GET /api/offers/{id}`, `PATCH /api/offers/{id}` (Status),
+`GET /api/offers[?status=&all=]` (ohne `all=true` nur aktive Angebote und solche mit
+Status ungleich `NEU`), `GET /api/offers/{id}`, `PATCH /api/offers/{id}` (Status),
 `GET|POST /api/profiles`, `GET|PUT|DELETE /api/profiles/{id}`. Pfade ohne Schrägstrich am
 Ende (Spring 6+: `/api/offers/` ist eine andere Adresse und liefert 404).
 
-### Tests (34, alle grün)
+### Tests (36)
 
 `JobFilterTest`, `ArbeitsagenturParserTest` (mit `src/test/resources/arbeitsagentur-response.json`),
 `OfferControllerTest`, `ProfileControllerTest` (`@WebMvcTest`, `@MockitoBean`),
@@ -179,11 +183,10 @@ Benutzer laufen lassen). Nachteil: Die Werte liegen im Klartext in der Registrie
 1. **`spring-boot` nach `master` zusammenführen** (Pull Request auf GitHub, selbst
    durchsehen, dann mergen). Erst danach zeigt die Startseite des Repos die neue README.
    Der Tag `v1.0` bleibt als Stand des Konsolenprogramms erhalten.
-2. **Letzter Feinschliff** (Nutzer arbeitet daran auf dem Desktop-PC): Weboberfläche im
-   Browser durchprobieren (wurde noch nicht ausgeführt, nur geschrieben), README mit
-   der Realität abgleichen (Startbefehle `mvn spring-boot:run`/`mvn package`, `curl`-Beispiele).
-3. **Sicherheit:** API und Oberfläche haben keine Anmeldung. Empfehlung:
-   `server.address=127.0.0.1` in der `application.properties`.
+2. **README prüfen:** Startbefehle `mvn spring-boot:run`/`mvn package` und die
+   `curl`-Beispiele wurden noch nicht ausgeführt.
+3. **Sicherheit:** API und Oberfläche haben keine Anmeldung. `server.address=127.0.0.1`
+   ist gesetzt und soll so bleiben.
 4. **Logging verbessern:**
    - Pro Lauf und Profil eine `log.info`-Zusammenfassung (gefunden / nach Filter / neu).
    - Suche und Telegram-Versand getrennt abfangen, damit die Meldung die Ursache nennt
@@ -218,6 +221,9 @@ Benutzer laufen lassen). Nachteil: Die Werte liegen im Klartext in der Registrie
   Runner liegt deshalb in der eigenen Klasse `StartupRunner`.
 - **Hibernate-Listen nicht mit `List.copyOf` setzen** (unveränderlich, `clear()` im Merge
   wirft `UnsupportedOperationException`), sondern `new ArrayList<>(...)`.
+- **Neues `boolean`-Feld in einer Entity** mit vorhandenen Zeilen: Das `alter table`
+  (`NOT NULL`) scheitert ohne Datenbank-Standardwert, die Spalte fehlt dann. Lösung:
+  `@ColumnDefault`.
 - **`@Value`-Standardwert** (`${a.b:true}`) gilt nur, wenn die Property nirgends gesetzt ist.
 - **`Collectors.toMap`** braucht bei möglichen doppelten Schlüsseln eine Merge-Funktion
   und verträgt keine `null`-Werte.

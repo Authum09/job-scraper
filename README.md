@@ -17,6 +17,7 @@ Spring-Boot-Anwendung ausgebaut.
 - Erkennung neuer Angebote über die Datenbank, jedes Angebot wird nur einmal gemeldet
 - Benachrichtigung per Telegram-Bot, eine Nachricht pro neuem Angebot
 - Status pro Angebot: `NEU`, `INTERESSANT`, `BEWORBEN`, `ABGESAGT`
+- Angebote, die zu keinem Suchprofil mehr passen, werden ausgeblendet (nicht gelöscht)
 - Weboberfläche zum Durchsehen der Angebote und zum Verwalten der Suchprofile
 - REST-API für Angebote und Suchprofile, mit Validierung und einheitlichen Fehlerantworten
 - Automatischer Abruf in einstellbarem Abstand
@@ -80,6 +81,7 @@ REST-API benutzt. Sie besteht aus einer HTML-Seite mit etwas JavaScript
 
 - Liste der gespeicherten Angebote, die neuesten zuerst, mit Link zur Anzeige
 - Filter nach Status und Anzahl der Treffer
+- Häkchen „Alle anzeigen“ blendet auch Angebote ein, die zu keinem Profil mehr passen
 - Status pro Angebot direkt in der Tabelle ändern (`NEU`, `INTERESSANT`, `BEWORBEN`,
   `ABGESAGT`)
 
@@ -113,7 +115,7 @@ Entwicklung gedacht.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| `GET` | `/api/offers` | alle Angebote, optional gefiltert mit `?status=NEU` |
+| `GET` | `/api/offers` | sichtbare Angebote, optional gefiltert mit `?status=NEU`, mit `?all=true` alle |
 | `GET` | `/api/offers/{id}` | ein Angebot |
 | `PATCH` | `/api/offers/{id}` | Status eines Angebots ändern |
 | `GET` | `/api/profiles` | alle Suchprofile |
@@ -123,6 +125,13 @@ Entwicklung gedacht.
 | `DELETE` | `/api/profiles/{id}` | Suchprofil löschen |
 
 Pfade ohne Schrägstrich am Ende aufrufen (`/api/offers`, nicht `/api/offers/`).
+
+### Welche Angebote sichtbar sind
+
+Nach jedem Suchlauf gilt ein Angebot als aktiv, wenn mindestens ein Suchprofil es gefunden
+hat. Angezeigt werden aktive Angebote und alle, deren Status nicht mehr `NEU` ist, damit
+zum Beispiel Bewerbungen nie verschwinden. Eine Änderung an einem Profil wirkt erst mit dem
+nächsten Suchlauf. Scheitert die Suche für ein Profil, bleibt die Sichtbarkeit unverändert.
 
 ### Beispiele
 
@@ -218,14 +227,16 @@ src/main/resources/static   Weboberfläche (index.html, app.js, style.css)
   gesehen und wird beim nächsten Lauf erneut gemeldet, statt unbemerkt verloren zu gehen.
 - **Fehler in einer Suche stoppen die anderen nicht:** Fällt die Quelle aus, wird der
   Fehler protokolliert, und die Anwendung läuft weiter.
+- **Ausblenden statt löschen:** Unpassende Angebote bleiben gespeichert. So geht kein
+  Status verloren, und ein wieder passendes Angebot wird nicht erneut gemeldet.
 - **DTOs statt Entities:** Die API gibt eigene Datenobjekte zurück und ist damit
   unabhängig von der Datenbankstruktur.
 
 ## Bekannte Einschränkungen
 
-- Es wird nur die erste Ergebnisseite der Jobsuche-API abgerufen (bis zu 100 Treffer).
-- Weboberfläche und API haben keine Anmeldung. Die Anwendung ist für den Betrieb auf dem
-  eigenen Rechner gedacht und sollte nicht ohne Schutz im Internet oder in fremden
-  Netzen erreichbar sein. Mit `server.address=127.0.0.1` in der `application.properties`
-  lauscht sie nur auf dem eigenen Rechner.
+- Es wird nur die erste Ergebnisseite der Jobsuche-API abgerufen (bis zu 100 Treffer je
+  Profil). Weitere Treffer würden fehlen oder ausgeblendet.
+- Weboberfläche und API haben keine Anmeldung. Die Anwendung lauscht deshalb nur auf dem
+  eigenen Rechner (`server.address=127.0.0.1`) und sollte nicht ohne Schutz im Netz oder
+  Internet erreichbar gemacht werden.
 - Die Anwendung muss laufen, damit der Zeitplan greift.

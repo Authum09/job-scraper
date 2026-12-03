@@ -82,6 +82,7 @@ REST-API benutzt. Sie besteht aus einer HTML-Seite mit etwas JavaScript
 - Liste der gespeicherten Angebote, die neuesten zuerst, mit Link zur Anzeige
 - Filter nach Status und Anzahl der Treffer
 - Häkchen „Alle anzeigen“ blendet auch Angebote ein, die zu keinem Profil mehr passen
+- Solche Angebote sind gekennzeichnet und lassen sich nach Rückfrage löschen
 - Status pro Angebot direkt in der Tabelle ändern (`NEU`, `INTERESSANT`, `BEWORBEN`,
   `ABGESAGT`)
 
@@ -118,6 +119,7 @@ Entwicklung gedacht.
 | `GET` | `/api/offers` | sichtbare Angebote, optional gefiltert mit `?status=NEU`, mit `?all=true` alle |
 | `GET` | `/api/offers/{id}` | ein Angebot |
 | `PATCH` | `/api/offers/{id}` | Status eines Angebots ändern |
+| `DELETE` | `/api/offers/{id}` | inaktives Angebot löschen (aktive werden mit 409 abgelehnt) |
 | `GET` | `/api/profiles` | alle Suchprofile |
 | `GET` | `/api/profiles/{id}` | ein Suchprofil |
 | `POST` | `/api/profiles` | Suchprofil anlegen |
@@ -132,6 +134,9 @@ Nach jedem Suchlauf gilt ein Angebot als aktiv, wenn mindestens ein Suchprofil e
 hat. Angezeigt werden aktive Angebote und alle, deren Status nicht mehr `NEU` ist, damit
 zum Beispiel Bewerbungen nie verschwinden. Eine Änderung an einem Profil wirkt erst mit dem
 nächsten Suchlauf. Scheitert die Suche für ein Profil, bleibt die Sichtbarkeit unverändert.
+
+Inaktive Angebote können gelöscht werden. Findet ein späterer Suchlauf ein gelöschtes
+Angebot wieder, gilt es als neu und wird erneut gemeldet.
 
 ### Beispiele
 

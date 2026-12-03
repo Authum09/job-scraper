@@ -90,12 +90,44 @@ class OfferControllerTest {
         JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
 
         when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
+
         when(jobOfferRepository.save(any())).thenReturn(offer);
 
         mockMvc.perform(patch("/api/offers/" + id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"INTERESSANT\"}"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"INTERESSANT\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INTERESSANT"));
+    }
+
+    @Test
+    void hideInactiveOffers() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeActive(false);
+
+        when(jobOfferRepository.findAll()).thenReturn(List.of(offer));
+
+        mockMvc.perform(get("/api/offers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/offers?all=true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void showInactiveOfferWithStatus() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeActive(false);
+        offer.changeStatus(OfferStatus.BEWORBEN);
+
+        when(jobOfferRepository.findAll()).thenReturn(List.of(offer));
+
+        mockMvc.perform(get("/api/offers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
     }
 }

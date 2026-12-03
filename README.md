@@ -81,6 +81,8 @@ REST-API benutzt. Sie besteht aus einer HTML-Seite mit etwas JavaScript
 
 - Liste der gespeicherten Angebote, die neuesten zuerst, mit Link zur Anzeige
 - Filter nach Status und Anzahl der Treffer
+- Knopf „Jetzt suchen“ startet sofort einen Suchlauf, zum Beispiel nach einer
+  Profiländerung („Aktualisieren“ lädt nur die gespeicherte Liste neu)
 - Häkchen „Alle anzeigen“ blendet auch Angebote ein, die zu keinem Profil mehr passen
 - Solche Angebote sind gekennzeichnet und lassen sich nach Rückfrage löschen
 - Status pro Angebot direkt in der Tabelle ändern (`NEU`, `INTERESSANT`, `BEWORBEN`,
@@ -125,6 +127,7 @@ Entwicklung gedacht.
 | `POST` | `/api/profiles` | Suchprofil anlegen |
 | `PUT` | `/api/profiles/{id}` | Suchprofil ändern |
 | `DELETE` | `/api/profiles/{id}` | Suchprofil löschen |
+| `POST` | `/api/scraping/run` | sofort einen Suchlauf starten, Antwort `{"success": true}` bzw. `false`, wenn eine Suche fehlschlug |
 
 Pfade ohne Schrägstrich am Ende aufrufen (`/api/offers`, nicht `/api/offers/`).
 
@@ -133,7 +136,9 @@ Pfade ohne Schrägstrich am Ende aufrufen (`/api/offers`, nicht `/api/offers/`).
 Nach jedem Suchlauf gilt ein Angebot als aktiv, wenn mindestens ein Suchprofil es gefunden
 hat. Angezeigt werden aktive Angebote und alle, deren Status nicht mehr `NEU` ist, damit
 zum Beispiel Bewerbungen nie verschwinden. Eine Änderung an einem Profil wirkt erst mit dem
-nächsten Suchlauf. Scheitert die Suche für ein Profil, bleibt die Sichtbarkeit unverändert.
+nächsten Suchlauf (zeitgesteuert oder über „Jetzt suchen“). Neue Treffer werden auch bei
+einem manuellen Lauf per Telegram gemeldet. Scheitert die Suche für ein Profil, bleibt die
+Sichtbarkeit unverändert.
 
 Inaktive Angebote können gelöscht werden. Findet ein späterer Suchlauf ein gelöschtes
 Angebot wieder, gilt es als neu und wird erneut gemeldet.

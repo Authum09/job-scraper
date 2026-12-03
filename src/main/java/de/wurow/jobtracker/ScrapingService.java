@@ -31,7 +31,7 @@ public class ScrapingService {
         this.telegramNotifier = telegramNotifier;
     }
 
-    public void run() {
+    public synchronized boolean run() {
         List<SearchProfile> profiles = searchProfileRepository.findAll();
         Set<String> foundIds = new HashSet<>();
         boolean allSucceeded = true;
@@ -61,6 +61,8 @@ public class ScrapingService {
         if (allSucceeded) {
             updateActiveFlags(foundIds);
         }
+
+        return allSucceeded;
     }
 
     private void updateActiveFlags(Set<String> foundIds) {

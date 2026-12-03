@@ -20,12 +20,13 @@ public class OfferController {
     }
 
     @GetMapping
-    public List<OfferResponse> getOffers(@RequestParam(required = false) OfferStatus status) {
+    public List<OfferResponse> getOffers(@RequestParam(required = false) OfferStatus status,
+                                         @RequestParam(defaultValue = "false") boolean all ) {
 
         List<JobOffer> offers = status == null ? jobOfferRepository.findAll() : jobOfferRepository.findByStatus(status);
 
-        return offers
-                .stream()
+        return offers.stream()
+                .filter(offer -> all || offer.isAktiv() || offer.getStatus() != OfferStatus.NEU)
                 .map(OfferResponse::from)
                 .toList();
     }

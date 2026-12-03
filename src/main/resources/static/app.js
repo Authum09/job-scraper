@@ -11,6 +11,7 @@ const messageEl = document.getElementById("message");
 const offersBody = document.getElementById("offers");
 const offerCount = document.getElementById("offer-count");
 const statusFilter = document.getElementById("status-filter");
+const showAll = document.getElementById("show-all");
 const profilesBody = document.getElementById("profiles");
 
 const form = document.getElementById("profile-form");
@@ -109,11 +110,12 @@ function statusBadge(status) {
 /* ---------- Angebote ---------- */
 
 async function loadOffers() {
-    const status = statusFilter.value;
-    const query = status ? `?status=${encodeURIComponent(status)}` : "";
+    const params = new URLSearchParams();
+    if (statusFilter.value) params.set("status", statusFilter.value);
+    if (showAll.checked) params.set("all", "true");
 
     try {
-        const offers = await api(`/api/offers${query}`);
+        const offers = await api(`/api/offers?${params}`);
         // Neueste zuerst, Angebote ohne Datum ans Ende
         offers.sort((a, b) => (b.veroeffentlichtAm || "").localeCompare(a.veroeffentlichtAm || ""));
         renderOffers(offers);
@@ -175,8 +177,10 @@ async function changeStatus(id, select) {
         });
         select.dataset.previous = newStatus;
         showMessage(`Status auf „${STATUS_LABELS[newStatus]}“ gesetzt.`);
-        // Passt das Angebot nicht mehr zum aktiven Filter, verschwindet es aus der Liste
-        if (statusFilter.value && statusFilter.value !== newStatus) {
+        // Passt das Angebot nicht mehr zum aktiven Filter, verschwindet es aus der Liste.
+        // Ein inaktives Angebot ist mit Status "Neu" ohne "Alle anzeigen" ebenfalls unsichtbar.
+        const filterMismatch = statusFilter.value && statusFilter.value !== newStatus;
+        if (filterMismatch || (newStatus === "NEU" && !showAll.checked)) {
             loadOffers();
         }
     } catch (error) {
@@ -315,6 +319,7 @@ for (const [name, tab] of Object.entries(tabs)) {
 }
 
 statusFilter.addEventListener("change", loadOffers);
+showAll.addEventListener("change", loadOffers);
 document.getElementById("refresh-offers").addEventListener("click", loadOffers);
 
 showTab("offers");

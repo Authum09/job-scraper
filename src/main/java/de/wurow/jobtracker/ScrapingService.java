@@ -4,7 +4,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ScrapingService {
@@ -31,6 +33,8 @@ public class ScrapingService {
 
     public void run() {
         List<SearchProfile> profiles = searchProfileRepository.findAll();
+        Set<String> foundIds = new HashSet<>();
+        boolean allSucceeded = true;
 
         for (SearchProfile profile: profiles) {
             try {
@@ -39,6 +43,7 @@ public class ScrapingService {
 
                 List<JobOffer> newOffers = filtered.stream().filter(offer -> !jobOfferRepository.existsById(offer.getId())).toList();
 
+                filtered.forEach(offer -> foundIds.add(offer.getId()));
 
                 for (JobOffer offer: newOffers) {
                     telegramNotifier.send(offer);
@@ -46,9 +51,25 @@ public class ScrapingService {
                     log.info("Neues Angebot gesendet: {}", offer.getId());
                 }
             } catch (Exception e) {
+                allSucceeded = false;
                 log.error("Suche für Profil {} fehlgeschlagen", profile.getId(), e);
             }
 
+
         }
+
+        if (allSucceeded) {
+            updateActiveFlags(foundIds);
+        }
+    }
+
+    private void updateActiveFlags(Set<String> foundIds) {
+        List<JobOffer> offers = jobOfferRepository.findAll();
+
+        for (JobOffer offer: offers) {
+            offer.changeActive(foundIds.contains(offer.getId()));
+        }
+
+        jobOfferRepository.saveAll(offers);
     }
 }

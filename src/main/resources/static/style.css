@@ -119,6 +119,13 @@ label {
     color: var(--muted);
 }
 
+label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 0;
+}
+
 input,
 select,
 button {

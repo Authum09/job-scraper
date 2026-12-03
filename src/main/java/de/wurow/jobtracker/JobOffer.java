@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDate;
 import java.util.Objects;
@@ -18,6 +19,8 @@ public class JobOffer {
     private String link;
     private LocalDate veroeffentlichtAm;
     private String quelle;
+    @ColumnDefault("true")
+    private boolean aktiv;
 
     @Enumerated(EnumType.STRING)
     private OfferStatus status;
@@ -41,6 +44,7 @@ public class JobOffer {
         this.veroeffentlichtAm = veroeffentlichtAm;
         this.quelle = quelle;
         status = OfferStatus.NEU;
+        this.aktiv = true;
     }
 
     public String getId() {
@@ -73,6 +77,14 @@ public class JobOffer {
 
     public OfferStatus getStatus() {
         return status;
+    }
+
+    public boolean isAktiv() {
+        return aktiv;
+    }
+
+    public void changeActive(boolean newValue) {
+        aktiv = newValue;
     }
 
     @Override

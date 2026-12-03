@@ -1,3 +1,4 @@
+.idea/
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -41,3 +42,9 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+HELP.md
+CLAUDE.md
+
+data/
+/http-test/

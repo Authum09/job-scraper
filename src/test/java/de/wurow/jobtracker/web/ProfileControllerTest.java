@@ -2,10 +2,13 @@ package de.wurow.jobtracker.web;
 
 import de.wurow.jobtracker.SearchProfile;
 import de.wurow.jobtracker.SearchProfileRepository;
+import de.wurow.jobtracker.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -15,12 +18,15 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 
 @WebMvcTest(ProfileController.class)
+@Import(SecurityConfig.class)
+@WithMockUser
 class ProfileControllerTest {
 
     @Autowired
@@ -96,7 +102,8 @@ class ProfileControllerTest {
 
         mockMvc.perform(post("/api/profiles")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validBody()))
+                        .content(validBody())
+                        .with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1L));
 
@@ -108,7 +115,8 @@ class ProfileControllerTest {
 
         mockMvc.perform(post("/api/profiles")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validBody().replace("Dortmund", "")))
+                        .content(validBody().replace("Dortmund", ""))
+                        .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.ort").exists());
     }
@@ -117,7 +125,8 @@ class ProfileControllerTest {
     void rejectsNegativeRadius() throws Exception {
         mockMvc.perform(post("/api/profiles")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validBody().replace("\"umkreis\": 30", "\"umkreis\": -5")))
+                        .content(validBody().replace("\"umkreis\": 30", "\"umkreis\": -5"))
+                        .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.umkreis").exists());
     }
@@ -135,7 +144,8 @@ class ProfileControllerTest {
 
         mockMvc.perform(post("/api/profiles")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(body)
+                        .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.pflicht").exists())
                 .andExpect(jsonPath("$.fieldErrors.ausschluss").exists());
@@ -149,7 +159,8 @@ class ProfileControllerTest {
 
         mockMvc.perform(post("/api/profiles")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(body)
+                        .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.ort").exists())
                 .andExpect(jsonPath("$.fieldErrors.umkreis").exists());
@@ -164,7 +175,8 @@ class ProfileControllerTest {
 
         mockMvc.perform(put("/api/profiles/1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validBody()))
+                        .content(validBody())
+                        .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ort").value("Dortmund"));
     }
@@ -177,7 +189,8 @@ class ProfileControllerTest {
 
         mockMvc.perform(put("/api/profiles/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validBody()))
+                        .content(validBody())
+                        .with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Profil " + id + " nicht gefunden"));
@@ -191,7 +204,8 @@ class ProfileControllerTest {
 
         when(searchProfileRepository.existsById(id)).thenReturn(true);
 
-        mockMvc.perform(delete("/api/profiles/" + id))
+        mockMvc.perform(delete("/api/profiles/" + id)
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
 
         verify(searchProfileRepository).deleteById(id);
@@ -203,7 +217,8 @@ class ProfileControllerTest {
 
         when(searchProfileRepository.existsById(id)).thenReturn(false);
 
-        mockMvc.perform(delete("/api/profiles/" + id))
+        mockMvc.perform(delete("/api/profiles/" + id)
+                        .with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Profil " + id + " nicht gefunden"));

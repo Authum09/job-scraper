@@ -61,13 +61,35 @@ function hideMessage() {
     messageEl.hidden = true;
 }
 
+// Spring Security legt das CSRF-Token in einem Cookie ab. Ändernde Anfragen müssen es
+// als Header zurückschicken, das kann nur eine Seite desselben Ursprungs.
+function csrfToken() {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : "";
+}
+
+function requestHeaders() {
+    return {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        // Verhindert bei abgelaufener Anmeldung das Passwort-Fenster des Browsers
+        "X-Requested-With": "XMLHttpRequest",
+        "X-XSRF-TOKEN": csrfToken(),
+    };
+}
+
 // Ruft die API auf. Fehlerantworten der API ({status, error, fieldErrors})
 // werden in eine lesbare Meldung umgewandelt.
 async function api(path, options = {}) {
     const response = await fetch(path, {
-        headers: { "Content-Type": "application/json" },
+        headers: requestHeaders(),
         ...options,
     });
+
+    if (response.status === 401) {
+        window.location.href = "/login";
+        throw new Error("Bitte neu anmelden.");
+    }
 
     if (!response.ok) {
         let text = `Fehler ${response.status}`;
@@ -372,5 +394,15 @@ statusFilter.addEventListener("change", loadOffers);
 showAll.addEventListener("change", loadOffers);
 document.getElementById("refresh-offers").addEventListener("click", loadOffers);
 searchButton.addEventListener("click", runSearch);
+
+document.getElementById("logout").addEventListener("click", async () => {
+    try {
+        const response = await fetch("/logout", { method: "POST", headers: requestHeaders() });
+        if (!response.ok) throw new Error(`Fehler ${response.status}`);
+        window.location.href = "/login?logout";
+    } catch (error) {
+        showMessage(`Abmelden fehlgeschlagen: ${error.message}`, true);
+    }
+});
 
 showTab("offers");

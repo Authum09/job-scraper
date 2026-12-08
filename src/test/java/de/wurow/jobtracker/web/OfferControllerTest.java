@@ -3,10 +3,14 @@ package de.wurow.jobtracker.web;
 import de.wurow.jobtracker.JobOffer;
 import de.wurow.jobtracker.JobOfferRepository;
 import de.wurow.jobtracker.OfferStatus;
+import de.wurow.jobtracker.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -16,11 +20,14 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(OfferController.class)
+@Import(SecurityConfig.class)
+@WithMockUser
 class OfferControllerTest {
 
     @Autowired
@@ -94,7 +101,8 @@ class OfferControllerTest {
 
         mockMvc.perform(patch("/api/offers/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"INTERESSANT\"}"))
+                        .content("{\"status\":\"INTERESSANT\"}")
+                        .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INTERESSANT"));
     }
@@ -138,7 +146,8 @@ class OfferControllerTest {
 
         when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
 
-        mockMvc.perform(delete("/api/offers/" + id))
+        mockMvc.perform(delete("/api/offers/" + id)
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
 
         verify(jobOfferRepository).delete(offer);
@@ -151,7 +160,8 @@ class OfferControllerTest {
 
         when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
 
-        mockMvc.perform(delete("/api/offers/" + id))
+        mockMvc.perform(delete("/api/offers/" + id)
+                        .with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Aktive Angebote können nicht gelöscht werden"));
 
@@ -164,8 +174,24 @@ class OfferControllerTest {
         String id = "gibt-es-nicht";
         when(jobOfferRepository.findById(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(delete("/api/offers/" + id))
+        mockMvc.perform(delete("/api/offers/" + id)
+                        .with(csrf()))
                 .andExpect(status().isNotFound());
 
+    }
+
+    @Test
+    @WithAnonymousUser
+    void rejectAnonymousAccess() throws Exception{
+        mockMvc.perform(get("/api/offers").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectDeleteWithoutCsrfToken() throws Exception {
+        mockMvc.perform(delete("/api/offers/arbeitsagentur:1"))
+                .andExpect(status().isForbidden());
+
+        verify(jobOfferRepository, never()).delete(any());
     }
 }

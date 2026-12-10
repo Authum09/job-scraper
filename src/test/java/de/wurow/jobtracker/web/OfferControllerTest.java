@@ -194,4 +194,34 @@ class OfferControllerTest {
 
         verify(jobOfferRepository, never()).delete(any());
     }
+
+    @Test
+    void hidesOffersWithoutInterest() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeStatus(OfferStatus.KEIN_INTERESSE);
+
+        when(jobOfferRepository.findAll()).thenReturn(List.of(offer));
+
+        mockMvc.perform(get("/api/offers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/offers?all=true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void showsOffersWithoutInterestWhenFiltered() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeStatus(OfferStatus.KEIN_INTERESSE);
+
+        when(jobOfferRepository.findByStatus(OfferStatus.KEIN_INTERESSE)).thenReturn(List.of(offer));
+
+        mockMvc.perform(get("/api/offers?status=KEIN_INTERESSE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
 }

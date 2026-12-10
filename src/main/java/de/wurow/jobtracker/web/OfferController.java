@@ -27,7 +27,10 @@ public class OfferController {
         List<JobOffer> offers = status == null ? jobOfferRepository.findAll() : jobOfferRepository.findByStatus(status);
 
         return offers.stream()
-                .filter(offer -> all || offer.isAktiv() || offer.getStatus() != OfferStatus.NEU)
+                .filter(offer -> all
+                        || status == OfferStatus.KEIN_INTERESSE
+                        || (offer.getStatus() != OfferStatus.KEIN_INTERESSE
+                                && (offer.isAktiv() || offer.getStatus() != OfferStatus.NEU)))
                 .map(OfferResponse::from)
                 .toList();
     }

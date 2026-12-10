@@ -1,0 +1,8 @@
+.git
+.idea
+target
+data
+http-test
+secrets.json
+config.json
+seen.txt

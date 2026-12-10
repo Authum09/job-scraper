@@ -36,6 +36,10 @@ class OfferControllerTest {
     @MockitoBean
     private JobOfferRepository jobOfferRepository;
 
+    private static final String id = "arbeitsagentur:1";
+
+    private final JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+
 
     @Test
     void returnsEmptyListWhenNoOfferExist() throws Exception {
@@ -193,5 +197,80 @@ class OfferControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(jobOfferRepository, never()).delete(any());
+    }
+
+    @Test
+    void hidesOffersWithoutInterest() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeStatus(OfferStatus.KEIN_INTERESSE);
+
+        when(jobOfferRepository.findAll()).thenReturn(List.of(offer));
+
+        mockMvc.perform(get("/api/offers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/offers?all=true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void showsOffersWithoutInterestWhenFiltered() throws Exception {
+        String id = "arbeitsagentur:1";
+        JobOffer offer = new JobOffer(id, "Testtitel", "Testfirma", "Testort", "https://google.com", LocalDate.of(2026, 1, 1), "Testquelle");
+        offer.changeStatus(OfferStatus.KEIN_INTERESSE);
+
+        when(jobOfferRepository.findByStatus(OfferStatus.KEIN_INTERESSE)).thenReturn(List.of(offer));
+
+        mockMvc.perform(get("/api/offers?status=KEIN_INTERESSE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void savesNoteWithStatus() throws Exception{
+        when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
+        when(jobOfferRepository.save(any())).thenReturn(offer);
+
+        mockMvc.perform(patch("/api/offers/" + id)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"status":"KEIN_INTERESSE","notiz":"schlecht erreichbar"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notiz").value("schlecht erreichbar"));
+    }
+
+    @Test
+    void keepsNoteWhenNotSent() throws Exception {
+        offer.changeNote("alt");
+
+        when(jobOfferRepository.findById(id)).thenReturn(Optional.of(offer));
+        when(jobOfferRepository.save(any())).thenReturn(offer);
+
+        mockMvc.perform(patch("/api/offers/" + id)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"status":"BEWORBEN"}
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notiz").value("alt"));
+    }
+
+    @Test
+    void rejectsTooLongNote() throws Exception {
+        String body =
+                "{\"status\":\"BEWORBEN\",\"notiz\":\"" + "x".repeat(501) + "\"}";
+
+        mockMvc.perform(patch("/api/offers/arbeitsagentur:1")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.notiz").exists());
     }
 }

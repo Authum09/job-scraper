@@ -4,5 +4,6 @@ public enum OfferStatus {
     NEU,
     INTERESSANT,
     BEWORBEN,
-    ABGESAGT
+    ABGESAGT,
+    KEIN_INTERESSE
 }

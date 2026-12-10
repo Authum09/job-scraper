@@ -50,6 +50,10 @@ public class OfferController {
 
         offer.changeStatus(request.status());
 
+        if (request.notiz() != null) {
+            offer.changeNote(request.notiz());
+        }
+
         return OfferResponse.from(jobOfferRepository.save(offer));
     }
 

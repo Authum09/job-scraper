@@ -1,9 +1,6 @@
 package de.wurow.jobtracker;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.time.LocalDate;
@@ -21,6 +18,8 @@ public class JobOffer {
     private String quelle;
     @ColumnDefault("true")
     private boolean aktiv;
+    @Column(length = 500)
+    private String notiz;
 
     @Enumerated(EnumType.STRING)
     private OfferStatus status;
@@ -79,6 +78,8 @@ public class JobOffer {
         return status;
     }
 
+    public String getNotiz() { return notiz;}
+
     public boolean isAktiv() {
         return aktiv;
     }
@@ -86,6 +87,8 @@ public class JobOffer {
     public void changeActive(boolean newValue) {
         aktiv = newValue;
     }
+
+    public void changeNote(String note) { notiz = note;}
 
     @Override
     public boolean equals(Object o) {

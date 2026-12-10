@@ -141,6 +141,11 @@ select {
     border-radius: 8px;
 }
 
+.note-input {
+    width: 100%;
+    min-width: 160px;
+}
+
 button {
     padding: 7px 14px;
     color: var(--text);

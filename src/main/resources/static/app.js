@@ -5,6 +5,7 @@ const STATUS_LABELS = {
     INTERESSANT: "Interessant",
     BEWORBEN: "Beworben",
     ABGESAGT: "Abgesagt",
+    KEIN_INTERESSE: "Kein Interesse",
 };
 
 const messageEl = document.getElementById("message");
@@ -152,7 +153,7 @@ function renderOffers(offers) {
     offerCount.textContent = offers.length === 1 ? "1 Angebot" : `${offers.length} Angebote`;
 
     if (offers.length === 0) {
-        const cell = el("td", { text: "Keine Angebote gefunden.", className: "empty", attrs: { colspan: "6" } });
+        const cell = el("td", { text: "Keine Angebote gefunden.", className: "empty", attrs: { colspan: "7" } });
         offersBody.appendChild(el("tr", {}, [cell]));
         return;
     }
@@ -182,6 +183,13 @@ function offerRow(offer) {
     select.dataset.previous = offer.status;
     select.addEventListener("change", () => changeStatus(offer.id, select));
 
+    const noteInput = el("input", {
+        className: "note-input",
+        attrs: { type: "text", maxlength: "500", placeholder: "Notiz …", "aria-label": "Notiz" },
+    });
+    noteInput.value = offer.notiz || "";
+    noteInput.addEventListener("change", () => saveNote(offer.id, select, noteInput));
+
     // Nur inaktive Angebote dürfen gelöscht werden, die API lehnt aktive mit 409 ab
     const actionCell = el("td");
     if (!offer.aktiv) {
@@ -198,6 +206,7 @@ function offerRow(offer) {
         el("td", { text: offer.ort || "–" }),
         el("td", { text: formatDate(offer.veroeffentlichtAm) }),
         el("td", {}, [select]),
+        el("td", {}, [noteInput]),
         actionCell,
     ]);
 }
@@ -216,24 +225,46 @@ async function deleteOffer(offer) {
     }
 }
 
+function updateOffer(id, changes) {
+    return api(`/api/offers/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(changes),
+    });
+}
+
 async function changeStatus(id, select) {
     const newStatus = select.value;
+    const changes = { status: newStatus };
+
+    // Das Angebot verschwindet danach aus der Liste, deshalb wird der Grund gleich erfragt
+    if (newStatus === "KEIN_INTERESSE") {
+        const reason = prompt("Warum kein Interesse? (optional)");
+        if (reason === null) {
+            select.value = select.dataset.previous;
+            return;
+        }
+        if (reason.trim()) changes.notiz = reason.trim().slice(0, 500);
+    }
+
     try {
-        await api(`/api/offers/${encodeURIComponent(id)}`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: newStatus }),
-        });
+        await updateOffer(id, changes);
         select.dataset.previous = newStatus;
         showMessage(`Status auf „${STATUS_LABELS[newStatus]}“ gesetzt.`);
-        // Passt das Angebot nicht mehr zum aktiven Filter, verschwindet es aus der Liste.
-        // Ein inaktives Angebot ist mit Status "Neu" ohne "Alle anzeigen" ebenfalls unsichtbar.
-        const filterMismatch = statusFilter.value && statusFilter.value !== newStatus;
-        if (filterMismatch || (newStatus === "NEU" && !showAll.checked)) {
-            loadOffers();
-        }
+        // Welche Angebote sichtbar sind, entscheidet die API
+        loadOffers();
     } catch (error) {
         select.value = select.dataset.previous;
         showMessage(`Status konnte nicht geändert werden: ${error.message}`, true);
+    }
+}
+
+async function saveNote(id, select, noteInput) {
+    try {
+        // Die API verlangt immer einen Status, hier bleibt es beim bisherigen
+        await updateOffer(id, { status: select.dataset.previous, notiz: noteInput.value.trim() });
+        showMessage("Notiz gespeichert.");
+    } catch (error) {
+        showMessage(`Notiz konnte nicht gespeichert werden: ${error.message}`, true);
     }
 }
 

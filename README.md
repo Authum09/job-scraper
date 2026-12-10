@@ -28,7 +28,8 @@ Spring-Boot-Anwendung ausgebaut.
 
 - Java 25, Maven
 - Spring Boot 4 (Web MVC, Data JPA, Validation, Scheduling, Security)
-- H2 als Datenbank (Datei)
+- H2 als Datenbank für lokale Nutzung und Tests, PostgreSQL im Hosting
+- Docker, betrieben auf Railway
 - Tests mit JUnit 5, Mockito, AssertJ und MockMvc
 
 ## Voraussetzungen
@@ -114,22 +115,52 @@ Fehler der API (zum Beispiel ein leerer Ort) werden als Meldung angezeigt.
 
 ## Konfiguration
 
-Die Einstellungen stehen in `src/main/resources/application.properties`.
+Die Einstellungen stehen in `src/main/resources/application.properties`. Wo eine
+Umgebungsvariable angegeben ist, überschreibt sie den Standardwert.
 
-| Einstellung | Bedeutung | Standard |
-|---|---|---|
-| `scraping.interval` | Abstand zwischen zwei automatischen Abrufen (ISO-8601, zum Beispiel `PT3H` für drei Stunden) | `PT3H` |
-| `scraping.run-on-startup` | Direkt beim Start einmal abrufen | `false` |
-| `telegram.token`, `telegram.chat-id` | Zugangsdaten, kommen aus den Umgebungsvariablen | leer |
-| `spring.security.user.name`, `spring.security.user.password` | Login, kommen aus `APP_USER` und `APP_PASSWORD` | keiner |
-| `server.address` | Netzwerkadresse, auf der die Anwendung lauscht | `127.0.0.1` (nur der eigene Rechner) |
-| `spring.datasource.url` | Datenbankdatei | `jdbc:h2:file:./data/jobtracker` |
+| Einstellung | Bedeutung | Umgebungsvariable | Standard |
+|---|---|---|---|
+| `scraping.interval` | Abstand zwischen zwei automatischen Abrufen (ISO-8601, zum Beispiel `PT3H` für drei Stunden) | `SCRAPING_INTERVAL` | `PT3H` |
+| `scraping.run-on-startup` | Direkt beim Start einmal abrufen | `SCRAPING_RUN_ON_STARTUP` | `false` |
+| `telegram.token`, `telegram.chat-id` | Zugang zum Telegram-Bot | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | leer |
+| `spring.security.user.name`, `spring.security.user.password` | Login | `APP_USER`, `APP_PASSWORD` | keiner, Pflicht |
+| `server.address` | Netzwerkadresse, auf der die Anwendung lauscht | `SERVER_ADDRESS` | `127.0.0.1` (nur der eigene Rechner) |
+| `server.port` | Port | `PORT` | `8080` |
+| `spring.datasource.url` | Datenbank | `DB_URL` | `jdbc:h2:file:./data/jobtracker` |
+| `spring.datasource.username`, `spring.datasource.password` | Datenbankzugang | `DB_USER`, `DB_PASSWORD` | `sa`, leer |
+| `spring.jpa.show-sql` | SQL-Befehle im Log anzeigen | `SHOW_SQL` | `false` |
 
 Der erste automatische Abruf erfolgt nach Ablauf eines Intervalls, nicht sofort beim
 Start. Bitte keinen zu kurzen Abstand wählen: Es ist ein fremder Server, ein Abstand von
 mehreren Stunden genügt.
 
 Die H2-Konsole ist abgeschaltet.
+
+## Hosting auf Railway
+
+Das `Dockerfile` baut die Anwendung mit Java 25 und setzt `SERVER_ADDRESS=0.0.0.0`, damit
+sie im Container erreichbar ist.
+
+1. Neues Projekt aus dem GitHub-Repository anlegen.
+2. Im selben Projekt eine PostgreSQL-Datenbank hinzufügen.
+3. Im Dienst der Anwendung diese Variablen setzen (`Postgres` ist der Name des
+   Datenbankdienstes):
+
+   ```
+   DB_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+   DB_USER=${{Postgres.PGUSER}}
+   DB_PASSWORD=${{Postgres.PGPASSWORD}}
+   APP_USER=<benutzername>
+   APP_PASSWORD=<langes, zufälliges Passwort>
+   TELEGRAM_TOKEN=<token>
+   TELEGRAM_CHAT_ID=<chat-id>
+   ```
+
+4. Deployen und im Log auf `Started JobTrackerApplication` achten.
+5. Unter *Settings → Networking* eine Domain für Port 8080 erzeugen.
+
+Die Datenbank im Hosting beginnt leer, der erste Suchlauf meldet daher alle Treffer. Läuft
+parallel eine lokale Instanz mit Telegram-Zugang, kommen Nachrichten doppelt.
 
 ## REST-API
 
@@ -273,9 +304,8 @@ src/main/resources/static   Weboberfläche (index.html, app.js, style.css)
 
 - Es wird nur die erste Ergebnisseite der Jobsuche-API abgerufen (bis zu 100 Treffer je
   Profil). Weitere Treffer würden fehlen oder ausgeblendet.
-- Es gibt genau einen Benutzer. Die Anwendung ist für den Betrieb auf dem eigenen Rechner
-  eingestellt; für ein Hosting im Internet fehlen noch HTTPS-Betrieb, eine dauerhafte
-  Datenbank und eigene Produktionseinstellungen.
+- Es gibt genau einen Benutzer, und es gibt keine Sperre nach vielen Fehlversuchen beim
+  Login. Im Hosting ist deshalb ein langes, zufälliges Passwort wichtig.
 - Datenbanken, die vor Einführung von `KEIN_INTERESSE` angelegt wurden, erlauben den neuen
   Wert nicht. Einmalig nötig:
   `ALTER TABLE JOB_OFFER ALTER COLUMN STATUS VARCHAR(30)`
